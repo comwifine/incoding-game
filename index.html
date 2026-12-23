@@ -60,7 +60,6 @@ body{
 .nickbox .cur{display:inline-block;width:3px;height:1.15em;background:var(--accent);margin-left:2px;animation:blink 1s steps(1) infinite;visibility:hidden}
 .nickbox:focus .cur{visibility:visible}
 @keyframes blink{50%{opacity:0}}
-.nickhelp{color:var(--sub);font-size:16px;margin-top:4px}
 .fest{display:inline-flex;align-items:center;gap:8px;margin:0 auto 12px;padding:5px 18px;border-radius:999px;border:1px solid var(--line);background:rgba(94,234,212,.08);color:var(--accent);font-weight:700;font-size:19px}
 #timer{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--warn);border:1px solid var(--line);border-radius:10px;padding:4px 12px;background:rgba(251,191,36,.08)}
 #timer[hidden]{display:none}
@@ -283,7 +282,7 @@ const CONFIG = {
   BOARD_NOTE: '',         // 순위판 맨 아래 안내 문구 (예: 접속 주소 안내). 비워 두면 표시 안 함
   AUTO_NEXT_SEC: 5,      // 정답이 나온 뒤 자동으로 다음 화면으로 넘어가는 시간(초). 0이면 자동 넘김 끔
   IDLE_RESET_SEC: 180,   // 아무 조작이 없으면 처음 화면으로(초) — 다음 사람 보호용
-  PRIVACY_TEXT: '입력한 학번·이름·별명과 해독 시간은 2026 갈산제 로직의 숲 부스 참여 확인과 순위 표시에만 사용하며, 행사가 끝나면 삭제합니다. 순위판에는 별명이 나오고, 별명이 없으면 이름 일부를 가려(예: 김○주) 표시합니다.'
+  PRIVACY_TEXT: '[동의] 학번·별명·해독 시간은 부스 참여 확인과 순위 표시에만 쓰고, 행사가 끝나면 삭제합니다.'       // 시작 화면에 보여 줄 개인정보 안내. 문구를 넣으면 동의 체크칸과 함께 나타나고, 비워 두면 표시 안 함
 };
 
 /* ==================== 도구 ==================== */
@@ -380,7 +379,7 @@ $('#btn-sound').addEventListener('click', () => {
 })();
 
 /* ==================== 상태 · 화면 전환 ==================== */
-const S = { gen:0, screen:'', id:'', name:'', nick:'', t0:0, tDone:0 };
+const S = { gen:0, screen:'', id:'', nick:'', t0:0, tDone:0 };
 let idleTimer = null, returnTimer = null;
 
 function touch(){
@@ -446,7 +445,7 @@ $('#btn-home').addEventListener('click', () => {
 function restart(){
   S.gen++;
   clearTimeout(idleTimer); clearInterval(returnTimer);
-  S.id = S.name = S.nick = ''; S.t0 = 0; S.tDone = 0;
+  S.id = S.nick = ''; S.t0 = 0; S.tDone = 0;
   resetTimer();
   setProg(null);
   run();
@@ -456,17 +455,17 @@ function restart(){
 function startScreen(){
   return new Promise(res => {
     const idI = h('input', {id:'f-id', type:'text', inputmode:'numeric', maxlength:'8', placeholder:'예) 10215', autocomplete:'off'});
-    const nmI = h('input', {id:'f-name', type:'text', maxlength:'10', placeholder:'예) 김우주', autocomplete:'off'});
     // 별명 칸: 입력창(input)이 아니라 키보드 이벤트만 받는 칸이에요. 한글 입력기가 개입하지 않아 한/영 상태와 상관없이 A~Z가 한 번씩만 들어가요.
     const NICK_MAX = 8;
     let nick = '';
-    const nkI = h('div', {id:'f-nick', class:'nickbox', tabindex:'0', role:'textbox', 'aria-label':'영문 별명 (선택, 알파벳 최대 8자)', lang:'en'});
+    const nkI = h('div', {id:'f-nick', class:'nickbox', tabindex:'0', role:'textbox', 'aria-label':'영문 이름 이니셜 또는 영문 별명, 알파벳 최대 8자까지', lang:'en'});
     const nkClear = h('button', {class:'btn ghost', type:'button', id:'btn-nick-clear', style:'font-size:18px;padding:8px 18px', onclick:() => { nick = ''; drawNick(); nkI.focus(); }}, '지우기');
     function drawNick(){
       nkI.replaceChildren(
-        nick ? h('span', null, nick) : h('span', {class:'ph'}, '여기를 클릭하고 알파벳 키를 눌러요 (예: STAR)'),
+        nick ? h('span', null, nick) : h('span', {class:'ph'}, '예) STAR'),
         h('span', {class:'cur'}));
       nkClear.style.visibility = nick ? 'visible' : 'hidden';
+      check(false);
     }
     const agree = h('input', {id:'f-agree', type:'checkbox'});
     const err = h('div', {class:'err'});
@@ -475,16 +474,15 @@ function startScreen(){
     function check(show){
       idI.value = idI.value.replace(/\D/g, '');
       const idOk = /^\d{3,8}$/.test(idI.value);
-      const nmOk = nmI.value.trim().length >= 2;
       let msg = '';
       if (!idOk) msg = '학번은 숫자 3~8자리로 입력해 주세요.';
-      else if (!nmOk) msg = '이름을 2자 이상 입력해 주세요.';
-      else if (!agree.checked) msg = '안내 내용을 확인하고 체크해 주세요.';
+      else if (!nick) msg = '영문 이니셜이나 별명을 입력해 주세요.';
+      else if (CONFIG.PRIVACY_TEXT && !agree.checked) msg = '개인정보 안내를 읽고 동의에 체크해 주세요.';
       go.disabled = !!msg;
       err.textContent = show ? msg : '';
       return !msg;
     }
-    [idI, nmI].forEach(i => i.addEventListener('input', () => check(false)));
+    idI.addEventListener('input', () => check(false));
     nkI.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const m = /^Key([A-Z])$/.exec(e.code || '');
@@ -501,7 +499,7 @@ function startScreen(){
     agree.addEventListener('change', () => check(false));
     function submit(){
       if (!check(true)) return;
-      S.id = idI.value; S.name = nmI.value.trim(); S.nick = nick; S.t0 = Date.now();
+      S.id = idI.value; S.nick = nick; S.t0 = Date.now();
       sfx.beep(); res();
     }
     go.addEventListener('click', submit);
@@ -515,16 +513,14 @@ function startScreen(){
         h('div', {class:'fest'}, `${CONFIG.EVENT_NAME} · 🌲 ${CONFIG.CLUB_NAME} 부스 · 체험 시간 약 5분`),
         h('div', {class:'big'}, '외계 신호 해독'),
         h('div', {class:'tag'}, '비트 스위치로 컴퓨터의 언어를 배우고, 외계 문명과 대화해 봐요!'),
-        h('div', {class:'contest'}, '⏱ 빨리 해독할수록 순위가 올라가요 · 🏆 오늘의 최고 해독가에 도전!')
+        h('div', {class:'contest'}, '🏆 오늘의 최고 해독가에 도전!')
       ),
       h('div', {class:'form'},
         h('div', {class:'field'}, h('label', {for:'f-id'}, '학번'), idI),
-        h('div', {class:'field'}, h('label', {for:'f-name'}, '이름'), nmI),
-        h('div', {class:'field wide'},
-          h('label', {id:'l-nick'}, '영문 이름 또는 별명', h('i', null, '(선택) 알파벳만 · 최대 8자 · 외계어로 바꿔 주고, 순위판에도 표시돼요')),
-          h('div', {class:'nickrow'}, nkI, nkClear),
-          h('div', {class:'nickhelp'}, '한글 키보드 상태여도 괜찮아요. 누른 자판 그대로 영어로 입력돼요. 지우기는 Backspace')),
-        h('div', {class:'field wide'},
+        h('div', {class:'field'},
+          h('label', {id:'l-nick'}, '영문 이름 이니셜 또는 영문 별명', h('i', null, '알파벳 최대 8자까지')),
+          h('div', {class:'nickrow'}, nkI, nkClear)),
+        CONFIG.PRIVACY_TEXT && h('div', {class:'field wide'},
           h('label', {class:'consent', for:'f-agree'}, agree, h('span', null, CONFIG.PRIVACY_TEXT)))
       ),
       err,
@@ -864,13 +860,12 @@ async function wrapUp(){
     paras:[
       '신호가 제대로 읽힌 이유는 <b>양쪽이 같은 인코딩(코드표)</b>을 쓰기로 했기 때문이에요. 인코딩이 다르면 같은 비트도 전혀 다른 글자가 돼요.',
       '지구에서도 나라마다 코드표가 달라 글자가 깨지는 일이 많았어요. 아스키에는 한글이 없거든요. 그래서 전 세계 글자를 한 약속으로 모은 표준 코드표 <b>유니코드</b>를 만들었어요.'
-    ], button:(S.nick ? '내 이름을 외계어로 바꾸기 ▶' : '인증서 받기 ▶')
+    ], button:'내 이름을 외계어로 바꾸기 ▶'
   });
 }
 
 /* ==================== 기념 코드 (영문 이름 변환) ==================== */
 function souvenirScreen(){
-  if (!S.nick) return Promise.resolve();
   return new Promise(res => {
     setProg({stage:6, sub:.5, title:'기념 코드'});
     const items = S.nick.split('').map(ch => h('div', {class:'sv'},
@@ -880,8 +875,8 @@ function souvenirScreen(){
     const btn = h('button', {class:'btn', type:'button', onclick:() => res()}, '인증서 받기 ▶');
     screen(h('div', {class:'card'},
       h('div', {class:'kicker'}, '스테이지 6 · 기념 코드'),
-      h('h2', null, '별명을 비트로 바꿨어요'),
-      h('p', {class:'sub'}, '같은 글자도 코드표에 따라 비트가 달라요. ', h('b', null, `내 별명은 ${S.nick}! 외계어로는 이렇게 써요`)),
+      h('h2', null, '내 이름을 비트로 바꿨어요'),
+      h('p', {class:'sub'}, '같은 글자도 코드표에 따라 비트가 달라요. ', h('b', null, `${S.nick}, 외계어로는 이렇게 써요!`)),
       h('div', {class:'souv'}, items),
       h('div', {class:'actions'}, btn)
     ), 'story');
@@ -934,7 +929,7 @@ function doneScreen(){
   const now = new Date();
   const rec = {
     runId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-    studentId: S.id, name: S.name, completedAt: fmtTime(now),
+    studentId: S.id, name: S.nick, completedAt: fmtTime(now),
     durationSec: Math.max(0, Math.round(((S.tDone || now.getTime()) - S.t0) / 100) / 10),
     nick: S.nick
   };
@@ -977,7 +972,7 @@ function doneScreen(){
     h('div', {class:'cert'},
       h('div', {class:'kicker'}, `${CONFIG.EVENT_NAME} · ${CONFIG.CLUB_NAME} 부스 체험 인증`),
       h('div', {class:'t'}, '외계 통신 성공 인증서'),
-      h('div', {class:'who', id:'cert-name'}, S.name),
+      h('div', {class:'who', id:'cert-name'}, S.nick),
       h('div', {class:'sid', id:'cert-id'}, `학번 ${S.id}`),
       h('div', {class:'dur', id:'cert-dur'}, `해독 시간 ${fmtDur(rec.durationSec)}`),
       rankEl,
