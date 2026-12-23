@@ -62,6 +62,33 @@ body{
 @keyframes blink{50%{opacity:0}}
 .nickhelp{color:var(--sub);font-size:16px;margin-top:4px}
 .fest{display:inline-flex;align-items:center;gap:8px;margin:0 auto 12px;padding:5px 18px;border-radius:999px;border:1px solid var(--line);background:rgba(94,234,212,.08);color:var(--accent);font-weight:700;font-size:19px}
+#timer{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--warn);border:1px solid var(--line);border-radius:10px;padding:4px 12px;background:rgba(251,191,36,.08)}
+#timer[hidden]{display:none}
+#timer.done{color:var(--ok);border-color:var(--ok);background:rgba(74,222,128,.1)}
+.contest{margin-top:4px;color:var(--warn);font-weight:700;font-size:21px}
+.cert .dur{font-size:32px;font-weight:800;color:var(--text);margin-top:10px}
+.cert .rank{font-size:26px;font-weight:800;color:var(--accent);margin-top:6px;min-height:1px}
+/* 순위판 (전자칠판용, ?board) */
+body.board{overflow:hidden}
+body.board #topbar,body.board #pwrap{display:none!important}
+body.board #app{max-width:none;padding:0}
+.bd{height:100vh;display:flex;flex-direction:column;padding:3.2vh 5vw 2.4vh}
+.bd-head{text-align:center;margin-bottom:1.6vh}
+.bd-title{font-size:6.4vh;font-weight:800;line-height:1.15;background:linear-gradient(90deg,#fbbf24,#fff7d1,#5eead4);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.bd-sub{font-size:2.5vh;color:var(--sub);margin-top:.6vh}
+.bd-list{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--n),1fr);gap:.9vh}
+.bd-row{display:grid;grid-template-columns:9vh 1fr auto;align-items:center;gap:2vw;padding:0 2.4vw;border-radius:2vh;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:clamp(2vh,calc(40vh / var(--n)),5vh);min-height:0}
+.bd-rank{font-weight:800;text-align:center;color:var(--accent2)}
+.bd-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bd-time{font-family:var(--mono);font-weight:700;color:var(--warn)}
+.bd-row.first{background:linear-gradient(90deg,rgba(251,191,36,.22),rgba(251,191,36,.06));border-color:var(--warn);box-shadow:0 0 3vh rgba(251,191,36,.25)}
+.bd-row.empty{opacity:.35}
+.bd-row.new{animation:bdnew 1.6s ease-out 3}
+.bd-badge{margin-left:1.2vw;font-size:.55em;padding:.1em .6em;border-radius:999px;background:var(--ok);color:#06222a;vertical-align:middle}
+.bd-msg{text-align:center;color:var(--warn);font-size:2.2vh;min-height:3vh;margin-top:.8vh}
+.bd-stats{display:flex;justify-content:center;gap:3vw;flex-wrap:wrap;font-size:2.4vh;color:var(--sub);margin-top:.4vh}
+.bd-stats .bd-note{color:var(--accent)}
+@keyframes bdnew{0%{box-shadow:0 0 0 rgba(74,222,128,0)}50%{box-shadow:0 0 4vh rgba(74,222,128,.8)}100%{box-shadow:0 0 0 rgba(74,222,128,0)}}
 .tbtn{
   font:inherit;font-size:17px;color:var(--text);background:transparent;border:1px solid var(--line);
   border-radius:10px;padding:6px 14px;cursor:pointer;
@@ -191,6 +218,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outlin
 <canvas id="stars"></canvas>
 <div id="topbar">
   <div id="brand">📡 외계 신호 해독<small>2026 갈산제 · 로직의 숲</small></div>
+  <span id="timer" hidden></span>
   <button class="tbtn" id="btn-sound" type="button">🔊 소리 켜짐</button>
   <button class="tbtn" id="btn-home" type="button">처음으로</button>
 </div>
@@ -212,9 +240,12 @@ const CONFIG = {
   EVENT_NAME: '2026 갈산제',
   CLUB_NAME: '로직의 숲',
   AUTO_RETURN_SEC: 45,   // 인증서 화면 → 처음 화면 자동 복귀(초)
+  BOARD_TOP: 10,          // 순위판에 보여 줄 인원 수 (3~20)
+  BOARD_REFRESH_SEC: 5,   // 순위판이 새 순위를 가져오는 간격(초)
+  BOARD_NOTE: '',         // 순위판 맨 아래 안내 문구 (예: 접속 주소 안내). 비워 두면 표시 안 함
   AUTO_NEXT_SEC: 5,      // 정답이 나온 뒤 자동으로 다음 화면으로 넘어가는 시간(초). 0이면 자동 넘김 끔
   IDLE_RESET_SEC: 180,   // 아무 조작이 없으면 처음 화면으로(초) — 다음 사람 보호용
-  PRIVACY_TEXT: '입력한 학번과 이름은 2026 갈산제 로직의 숲 부스 참여 확인과 경품 추첨에만 사용하며, 행사가 끝나면 삭제합니다.'
+  PRIVACY_TEXT: '입력한 학번과 이름은 2026 갈산제 로직의 숲 부스 참여 확인에 사용하며 행사가 끝나면 삭제합니다.'
 };
 
 /* ==================== 도구 ==================== */
@@ -311,7 +342,7 @@ $('#btn-sound').addEventListener('click', () => {
 })();
 
 /* ==================== 상태 · 화면 전환 ==================== */
-const S = { gen:0, screen:'', id:'', name:'', nick:'', t0:0 };
+const S = { gen:0, screen:'', id:'', name:'', nick:'', t0:0, tDone:0 };
 let idleTimer = null, returnTimer = null;
 
 function touch(){
@@ -356,6 +387,16 @@ function setProg(o){
 }
 function sleep(ms){ const g = S.gen; return new Promise(r => setTimeout(() => { if (g === S.gen) r(); }, ms)); }
 
+/* ---- 해독 시간 타이머: '신호 수신 시작'을 누른 순간부터 '통신 성공'까지 ---- */
+const timerEl = $('#timer');
+let timerIv = null;
+function fmtClock(ms){ const t = Math.max(0, Math.floor(ms / 1000)); return Math.floor(t / 60) + ':' + pad2(t % 60); }
+function fmtDur(sec){ const m = Math.floor(sec / 60), r = sec - m * 60; return m ? `${m}분 ${r.toFixed(1)}초` : `${r.toFixed(1)}초`; }
+function timerTick(){ timerEl.textContent = '⏱ ' + fmtClock(Date.now() - S.t0); }
+function startTimer(){ clearInterval(timerIv); timerEl.classList.remove('done'); timerEl.hidden = false; timerTick(); timerIv = setInterval(timerTick, 250); }
+function stopTimer(){ clearInterval(timerIv); timerEl.classList.add('done'); timerEl.textContent = '⏱ ' + fmtDur((S.tDone - S.t0) / 1000); }
+function resetTimer(){ clearInterval(timerIv); timerEl.hidden = true; timerEl.textContent = ''; timerEl.classList.remove('done'); }
+
 $('#btn-home').addEventListener('click', () => {
   if (S.screen === 'start' || S.screen === 'done' || confirm('처음 화면으로 돌아갈까요? 진행 중인 내용은 사라져요.')) restart();
 });
@@ -363,7 +404,8 @@ $('#btn-home').addEventListener('click', () => {
 function restart(){
   S.gen++;
   clearTimeout(idleTimer); clearInterval(returnTimer);
-  S.id = S.name = S.nick = ''; S.t0 = 0;
+  S.id = S.name = S.nick = ''; S.t0 = 0; S.tDone = 0;
+  resetTimer();
   setProg(null);
   run();
 }
@@ -431,7 +473,8 @@ function startScreen(){
         h('div', {class:'fest'}, `${CONFIG.EVENT_NAME} · 🌲 ${CONFIG.CLUB_NAME} 부스`),
         h('div', {class:'kicker'}, '체험 시간 약 5분'),
         h('div', {class:'big'}, '외계 신호 해독'),
-        h('div', {class:'tag'}, '비트 스위치로 컴퓨터의 언어를 배우고, 외계 문명과 대화해 봐요!')
+        h('div', {class:'tag'}, '비트 스위치로 컴퓨터의 언어를 배우고, 외계 문명과 대화해 봐요!'),
+        h('div', {class:'contest'}, '⏱ 빨리 해독할수록 순위가 올라가요 · 🏆 오늘의 최고 해독가에 도전!')
       ),
       h('div', {class:'form'},
         h('div', {class:'field'}, h('label', {for:'f-id'}, '학번'), idI),
@@ -584,7 +627,7 @@ const M1 = [
     targets:[5, 9, 14].map(v => ({ value:v, ask:`숫자 <b>${v}</b>을(를) 만드세요` })) },
   { no:2, title:'8비트 = 1바이트', bits:8,
     intro:'4개로는 15까지만 만들 수 있어요. 스위치를 8개로 늘리면 0부터 255까지 만들 수 있어요. 이 8비트 묶음을 <b>1바이트</b>라고 해요.',
-    targets:[20, 100, 200].map(v => ({ value:v, ask:`숫자 <b>${v}</b>을(를) 만드세요` })) },
+    targets:[20].map(v => ({ value:v, ask:`숫자 <b>${v}</b>을(를) 만드세요` })) },
   { no:3, title:'글자도 숫자로', bits:8, book:BOOKS.ascii,
     intro:'컴퓨터는 글자도 숫자로 바꿔서 저장해요. 어떤 글자에 어떤 숫자를 붙일지 정해 둔 약속표가 <b>코드표</b>예요. 지구의 컴퓨터는 <b>아스키(ASCII) 코드표</b>를 써요. 아래 표를 보고 글자를 만들어 보세요.',
     targets:[
@@ -774,6 +817,7 @@ async function stage2(){
   await failSendScreen();
   await alienSendMission();
   await agreeScreen();
+  S.tDone = Date.now(); stopTimer();
   setProg({done:8, label:'모든 스테이지 완료!'});
   await storyScreen({
     kicker:'통신 성공', title:'우리는 같은 약속을 만들었어요',
@@ -809,6 +853,7 @@ function souvenirScreen(){
 /* ==================== 참여 기록 전송 ==================== */
 const QUEUE_KEY = 'alienSignalQueue_v1';
 let statusCb = null, flushing = false;
+const rankInfo = {};
 const loadQ = () => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch(e){ return []; } };
 const saveQ = q => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch(e){} };
 
@@ -822,7 +867,8 @@ async function postRecord(rec){
   try{
     const res = await fetchT(CONFIG.SHEET_URL, opts, 12000);
     const j = await res.json();
-    return (j && j.ok) ? 'ok' : 'fail';
+    if (j && j.ok){ if (j.rank != null) rankInfo[rec.runId] = j; return 'ok'; }
+    return 'fail';
   }catch(e){}
   // 응답을 읽지 못해도 전송은 됐을 수 있어요(같은 기록ID는 시트에서 중복 제거됨)
   try{
@@ -850,9 +896,18 @@ function doneScreen(){
   const rec = {
     runId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
     studentId: S.id, name: S.name, completedAt: fmtTime(now),
-    durationSec: Math.max(0, Math.round((now.getTime() - S.t0) / 1000))
+    durationSec: Math.max(0, Math.round(((S.tDone || now.getTime()) - S.t0) / 100) / 10),
+    nick: S.nick
   };
   const statusEl = h('div', {class:'status', id:'send-status'});
+  const rankEl = h('div', {class:'rank', id:'cert-rank'});
+  function showRank(){
+    const r = rankInfo[rec.runId];
+    if (!r || r.rank == null){ rankEl.textContent = ''; return; }
+    let t = `🏆 오늘 ${r.rank}위! (도전자 ${r.total}명 중)`;
+    if (r.best != null && r.best < rec.durationSec - 0.05) t += ` · 내 최고 기록 ${fmtDur(r.best)}`;
+    rankEl.textContent = t;
+  }
   function setStatus(kind){
     statusEl.className = 'status ' + (kind === 'ok' || kind === 'sent' ? 'ok' : kind === 'test' ? 'test' : 'wait');
     statusEl.textContent =
@@ -860,6 +915,7 @@ function doneScreen(){
       kind === 'sent' ? '✓ 참여 기록을 전송했어요.' :
       kind === 'test' ? '테스트 모드: 시트 연결 전이라 기록이 전송되지 않았어요.' :
                         '⚠ 전송 대기 중이에요. 이 화면을 선생님께 보여 주세요. (자동으로 다시 시도해요)';
+    showRank();
   }
   statusCb = (id, kind) => { if (id === rec.runId) setStatus(kind); };
   if (!CONFIG.SHEET_URL){ setStatus('test'); }
@@ -883,6 +939,8 @@ function doneScreen(){
       h('div', {class:'t'}, '외계 통신 성공 인증서'),
       h('div', {class:'who', id:'cert-name'}, S.name),
       h('div', {class:'sid', id:'cert-id'}, `학번 ${S.id}`),
+      h('div', {class:'dur', id:'cert-dur'}, `해독 시간 ${fmtDur(rec.durationSec)}`),
+      rankEl,
       h('div', {class:'time', id:'cert-time'}, `완료 시각 ${rec.completedAt}`),
       h('div', {class:'stamp'}, '체험 완료')
     ),
@@ -900,18 +958,114 @@ function doneScreen(){
   }, 1000);
 }
 
+/* ==================== 순위판 (전자칠판용: 주소 뒤에 ?board 를 붙여 열어요) ==================== */
+const IS_BOARD = /[?&]board(=|&|$)/.test(location.search);
+
+// 다른 주소(구글 스크립트)의 순위를 CORS 문제 없이 가져오는 방법(JSONP)
+function jsonp(url, ms){
+  return new Promise((resolve, reject) => {
+    const cb = '__rk' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+    const sc = document.createElement('script');
+    let t;
+    const clean = () => { clearTimeout(t); try{ delete window[cb]; }catch(e){ window[cb] = undefined; } sc.remove(); };
+    t = setTimeout(() => { clean(); reject(new Error('timeout')); }, ms);
+    window[cb] = d => { clean(); resolve(d); };
+    sc.onerror = () => { clean(); reject(new Error('network')); };
+    sc.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb + '&_=' + Date.now();
+    document.head.append(sc);
+  });
+}
+const fmtBoard = sec => { const m = Math.floor(sec / 60), r = sec - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
+function demoRanking(){
+  const names = ['김○주', 'STAR', '이○준', 'NOVA', '박○서', 'PIXEL', '최○아'];
+  return { ok:true, updated:'샘플', plays:names.length + 3, total:names.length, best:84.3,
+    top: names.map((n, i) => ({ rank:i + 1, name:n, sec:84.3 + i * 11.7, id:'demo' + i })) };
+}
+
+function boardMode(){
+  document.title = `오늘의 최고 해독가 · ${CONFIG.EVENT_NAME} ${CONFIG.CLUB_NAME}`;
+  document.body.classList.add('board');
+  const N = Math.max(3, Math.min(20, CONFIG.BOARD_TOP || 10));
+  const list = h('div', {class:'bd-list', style:`--n:${N}`});
+  const stats = h('div', {class:'bd-stats'});
+  const msg = h('div', {class:'bd-msg', id:'bd-msg'});
+  app.replaceChildren(h('div', {class:'bd'},
+    h('div', {class:'bd-head'},
+      h('div', {class:'bd-title'}, '🏆 오늘의 최고 해독가'),
+      h('div', {class:'bd-sub'}, `${CONFIG.EVENT_NAME} · ${CONFIG.CLUB_NAME} 부스 — 외계 신호를 가장 빨리 해독하라!`)),
+    list, msg, stats));
+
+  const fresh = {};
+  let seen = null;
+  function render(data, init){
+    const now = Date.now();
+    if (!init){
+      if (seen) data.top.forEach(x => { if (!seen.has(x.id)) fresh[x.id] = now; });
+      seen = new Set(data.top.map(x => x.id));
+    }
+    const rows = [];
+    for (let i = 0; i < N; i++){
+      const x = data.top[i];
+      if (!x){
+        rows.push(h('div', {class:'bd-row empty'}, h('div', {class:'bd-rank'}, String(i + 1)), h('div', {class:'bd-name'}, '도전자를 기다리는 중…'), h('div', {class:'bd-time'}, '-')));
+        continue;
+      }
+      const medal = x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : String(x.rank);
+      const isNew = fresh[x.id] && now - fresh[x.id] < 20000;
+      rows.push(h('div', {class:'bd-row' + (x.rank === 1 ? ' first' : '') + (isNew ? ' new' : ''), 'data-id':String(x.id)},
+        h('div', {class:'bd-rank'}, medal),
+        h('div', {class:'bd-name'}, x.name, isNew ? h('span', {class:'bd-badge'}, 'NEW') : null),
+        h('div', {class:'bd-time'}, fmtBoard(x.sec))));
+    }
+    list.replaceChildren(...rows);
+    stats.replaceChildren(...[
+      h('span', null, `도전자 ${data.total}명`),
+      h('span', null, `완료 ${data.plays}판`),
+      data.best != null ? h('span', null, `오늘 최고 기록 ${fmtBoard(data.best)}`) : null,
+      data.updated ? h('span', null, `갱신 ${data.updated}`) : null,
+      CONFIG.BOARD_NOTE ? h('span', {class:'bd-note'}, CONFIG.BOARD_NOTE) : null].filter(Boolean));
+  }
+  render({top:[], total:0, plays:0, best:null}, true);
+
+  async function refresh(){
+    try{
+      let data;
+      if (!CONFIG.SHEET_URL){
+        data = demoRanking();
+        msg.textContent = '샘플 화면이에요. SHEET_URL을 넣으면 실제 순위가 보여요.';
+      } else {
+        data = await jsonp(`${CONFIG.SHEET_URL}?action=ranking&limit=${N}`, 10000);
+        if (!data || data.ok !== true) throw new Error('bad');
+        if (!Array.isArray(data.top)){ msg.textContent = '순위 기능이 아직 꺼져 있어요. 시트 스크립트(code.gs)를 새 버전으로 배포해 주세요.'; return; }
+        msg.textContent = '';
+      }
+      render(data);
+    }catch(e){
+      msg.textContent = '연결을 기다리는 중이에요. 마지막으로 받은 순위를 보여 주고 있어요.';
+    }
+  }
+  refresh();
+  setInterval(refresh, Math.max(2, CONFIG.BOARD_REFRESH_SEC || 5) * 1000);
+
+  // 전자칠판 화면이 꺼지지 않게
+  async function wake(){ try{ if (navigator.wakeLock) await navigator.wakeLock.request('screen'); }catch(e){} }
+  wake();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+}
+
 /* ==================== 전체 진행 ==================== */
 async function run(){
   const g = S.gen;
   await startScreen();
+  startTimer();
   flushQueue();
   await stage1();
   await stage2();
   await souvenirScreen();
   if (g === S.gen) doneScreen();
 }
-run();
-flushQueue();
+if (IS_BOARD) boardMode();
+else { run(); flushQueue(); }
 
 })();
 </script>
