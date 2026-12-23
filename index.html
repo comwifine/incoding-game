@@ -92,6 +92,8 @@ body.board #app{max-width:none;padding:0}
   font:inherit;font-size:17px;color:var(--text);background:transparent;border:1px solid var(--line);
   border-radius:10px;padding:6px 14px;cursor:pointer;
 }
+.ranklink{margin-right:auto;text-decoration:none;color:var(--warn);font-weight:700;font-size:19px;padding:10px 20px}
+.bd-back{position:fixed;right:20px;top:16px;z-index:3;text-decoration:none}
 .tbtn:hover{background:rgba(255,255,255,.06)}
 #app{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:16px 28px 24px}
 .card{
@@ -524,7 +526,10 @@ function startScreen(){
           h('label', {class:'consent', for:'f-agree'}, agree, h('span', null, CONFIG.PRIVACY_TEXT)))
       ),
       err,
-      h('div', {class:'actions'}, go)
+      h('div', {class:'actions'},
+        // 새 탭으로 열어서 입력하던 내용이 사라지지 않아요. Enter가 게임 시작으로 처리되지 않게 막아요.
+        h('a', {class:'tbtn ranklink', id:'btn-board', href:'?board&from=game', target:'_blank', rel:'noopener', onkeydown:e => e.stopPropagation()}, '🏆 순위판 보기'),
+        go)
     ), 'start');
     drawNick();
     idI.focus();
@@ -1028,7 +1033,9 @@ function boardMode(){
     h('div', {class:'bd-head'},
       h('div', {class:'bd-title'}, '🏆 오늘의 최고 해독가'),
       h('div', {class:'bd-sub'}, `${CONFIG.EVENT_NAME} · ${CONFIG.CLUB_NAME} 부스 — 외계 신호를 가장 빨리 해독하라!`)),
-    list, msg, stats));
+    list, msg, stats,
+    // 게임의 '순위판 보기'로 연 경우에만 닫기 버튼 표시(전자칠판 화면에는 없음)
+    /[?&]from=game/.test(location.search) && h('a', {class:'tbtn bd-back', id:'btn-back', href:location.pathname, onclick:() => window.close()}, '✕ 순위판 닫기')));
 
   const fresh = {};
   let seen = null;
