@@ -92,7 +92,8 @@ body.board #app{max-width:none;padding:0}
   font:inherit;font-size:17px;color:var(--text);background:transparent;border:1px solid var(--line);
   border-radius:10px;padding:6px 14px;cursor:pointer;
 }
-.ranklink{margin-right:auto;text-decoration:none;color:var(--warn);font-weight:700;font-size:19px;padding:10px 20px}
+.ranklink{margin-right:auto;color:var(--sub);font-size:16px;text-underline-offset:3px}
+.ranklink:hover{color:var(--text)}
 .bd-back{position:fixed;right:20px;top:16px;z-index:3;text-decoration:none}
 .tbtn:hover{background:rgba(255,255,255,.06)}
 #app{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:16px 28px 24px}
@@ -132,6 +133,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--accent2);outlin
 }
 .field input[type=text]:focus{border-color:var(--accent)}
 .field.wide{grid-column:1 / -1}
+.field.half{width:50%;margin:0 auto}
+@media (max-width:900px){.field.half{width:100%}}
 .consent{display:flex;gap:12px;align-items:flex-start;font-size:17px;color:var(--sub);background:rgba(255,255,255,.04);border-radius:12px;padding:12px 16px}
 .field label.consent{display:flex;font-weight:400;margin:0}
 .consent input{width:24px;height:24px;margin-top:3px;flex:none}
@@ -518,8 +521,8 @@ function startScreen(){
         h('div', {class:'contest'}, '🏆 오늘의 최고 해독가에 도전!')
       ),
       h('div', {class:'form'},
-        h('div', {class:'field wide'}, h('label', {for:'f-id'}, '학번'), idI),
-        h('div', {class:'field wide'},
+        h('div', {class:'field wide half'}, h('label', {for:'f-id'}, '학번'), idI),
+        h('div', {class:'field wide half'},
           h('label', {id:'l-nick'}, '영문 이름 이니셜 또는 영문 별명', h('i', null, '알파벳 최대 8자까지')),
           h('div', {class:'nickrow'}, nkI, nkClear)),
         CONFIG.PRIVACY_TEXT && h('div', {class:'field wide'},
@@ -528,7 +531,7 @@ function startScreen(){
       err,
       h('div', {class:'actions'},
         // 새 탭으로 열어서 입력하던 내용이 사라지지 않아요. Enter가 게임 시작으로 처리되지 않게 막아요.
-        h('a', {class:'tbtn ranklink', id:'btn-board', href:'?board&from=game', target:'_blank', rel:'noopener', onkeydown:e => e.stopPropagation()}, '🏆 순위판 보기'),
+        h('a', {class:'ranklink', id:'btn-board', href:'?board&from=game', target:'_blank', rel:'noopener', onkeydown:e => e.stopPropagation()}, '순위판 보기'),
         go)
     ), 'start');
     drawNick();
