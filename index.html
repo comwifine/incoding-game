@@ -464,7 +464,7 @@ function startScreen(){
       nkI.replaceChildren(
         nick ? h('span', null, nick) : h('span', {class:'ph'}, '예) STAR'),
         h('span', {class:'cur'}));
-      nkClear.style.visibility = nick ? 'visible' : 'hidden';
+      nkClear.style.display = nick ? '' : 'none';
       check(false);
     }
     const agree = h('input', {id:'f-agree', type:'checkbox'});
@@ -516,8 +516,8 @@ function startScreen(){
         h('div', {class:'contest'}, '🏆 오늘의 최고 해독가에 도전!')
       ),
       h('div', {class:'form'},
-        h('div', {class:'field'}, h('label', {for:'f-id'}, '학번'), idI),
-        h('div', {class:'field'},
+        h('div', {class:'field wide'}, h('label', {for:'f-id'}, '학번'), idI),
+        h('div', {class:'field wide'},
           h('label', {id:'l-nick'}, '영문 이름 이니셜 또는 영문 별명', h('i', null, '알파벳 최대 8자까지')),
           h('div', {class:'nickrow'}, nkI, nkClear)),
         CONFIG.PRIVACY_TEXT && h('div', {class:'field wide'},
